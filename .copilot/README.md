@@ -7,7 +7,8 @@ from here, and Copilot never loads a file from this directory at runtime.
 | Path | Role |
 |---|---|
 | `plugin.json` | The Agent Plugins 1.0 manifest source. Hand-edited; carries every field except `version`. |
-| `compile.mjs` | The compiler. Reads the canonical skills and the installer's agent list, then writes `../.copilot-plugin/`. |
+| `marketplace.json` | The Copilot marketplace catalog source. Also hand-edited, also without `version`. |
+| `compile.mjs` | The compiler. Reads the canonical skills and the installer's agent list, then writes `../.copilot-plugin/` and `../.github/plugin/marketplace.json`. |
 
 ## Why the source and the package are separate
 
