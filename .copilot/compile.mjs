@@ -37,6 +37,7 @@ const MANIFEST_KEYS = new Set([
   "repository", "license", "keywords", "extensions",
 ]);
 const SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+const MARKETPLACE_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json";
 
 // The response skills this plugin ships: the `output` suite — the modes that
 // work in any chat with no CLI present.
@@ -118,6 +119,63 @@ for (const agent of agentModes) {
   files.set(`com.github.copilot/agents/${agent.name}.agent.md`, agentFile(agent));
 }
 
+// Copilot resolves a repository marketplace from .github/plugin/marketplace.json.
+// Pointing it at this package is what keeps `plugin@marketplace` — the only form
+// the CLI has not deprecated — installing the same files as a direct install.
+const marketplaceSourcePath = join(here, "marketplace.json");
+let marketplaceSource;
+try {
+  marketplaceSource = JSON.parse(readFileSync(marketplaceSourcePath, "utf8"));
+} catch (error) {
+  die(`.copilot/marketplace.json is not valid JSON — ${error.message}`);
+}
+if (!marketplaceSource || typeof marketplaceSource !== "object" || Array.isArray(marketplaceSource)) {
+  die(".copilot/marketplace.json must be a JSON object");
+}
+if (marketplaceSource.$schema !== MARKETPLACE_SCHEMA) {
+  die(`.copilot/marketplace.json $schema must be ${MARKETPLACE_SCHEMA}`);
+}
+if (typeof marketplaceSource.name !== "string" || !/^[a-z0-9-]+$/.test(marketplaceSource.name)) {
+  die(".copilot/marketplace.json name must be a lower-case slug");
+}
+// The CLI rejects a catalog with no owner.
+if (!marketplaceSource.owner || typeof marketplaceSource.owner !== "object" || Array.isArray(marketplaceSource.owner)) {
+  die(".copilot/marketplace.json needs an owner object; the CLI rejects a catalog without one");
+}
+if (!Array.isArray(marketplaceSource.plugins) || marketplaceSource.plugins.length === 0) {
+  die(".copilot/marketplace.json must list at least one plugin");
+}
+for (const plugin of marketplaceSource.plugins) {
+  if (!plugin || typeof plugin.name !== "string" || typeof plugin.source !== "string") {
+    die("every marketplace plugin entry needs a string name and source");
+  }
+  // A catalog pointing anywhere else would publish a payload other than the one
+  // this compiler just built.
+  if (plugin.source !== "./.copilot-plugin") {
+    die(`marketplace plugin ${JSON.stringify(plugin.name)} must have source "./.copilot-plugin"`);
+  }
+  if (plugin.source.includes("..") || plugin.source.startsWith("/")) {
+    die(`marketplace plugin ${JSON.stringify(plugin.name)} must use a relative path inside the repository`);
+  }
+}
+const marketplace = {};
+for (const [key, value] of Object.entries(marketplaceSource)) {
+  if (key !== "plugins") {
+    marketplace[key] = value;
+    continue;
+  }
+  marketplace.plugins = value.map((plugin) => {
+    const entry = {};
+    for (const [pluginKey, pluginValue] of Object.entries(plugin)) {
+      entry[pluginKey] = pluginValue;
+      if (pluginKey === "name") entry.version = repoVersion;
+    }
+    return entry;
+  });
+}
+const marketplacePath = join(repoRoot, ".github", "plugin", "marketplace.json");
+const marketplaceJson = JSON.stringify(marketplace, null, 2) + "\n";
+
 function walk(dir) {
   if (!existsSync(dir)) return [];
   const found = [];
@@ -139,11 +197,14 @@ const stale = [...expected].filter((path) =>
   && readFileSync(join(outputDir, path), "utf8") !== files.get(path)).sort();
 
 if (check) {
+  if (!existsSync(marketplacePath) || readFileSync(marketplacePath, "utf8") !== marketplaceJson) {
+    stale.push(".github/plugin/marketplace.json");
+  }
   if (missing.length + extra.length + stale.length === 0) {
-    console.error(`copilot plugin is up to date (${files.size} file(s))`);
+    console.error(`copilot plugin is up to date (${files.size + 1} file(s))`);
     process.exit(0);
   }
-  for (const path of stale) console.error(`stale: .copilot-plugin/${path}`);
+  for (const path of stale) console.error(`stale: ${path.startsWith(".github") ? path : `.copilot-plugin/${path}`}`);
   for (const path of missing) console.error(`missing: .copilot-plugin/${path}`);
   for (const path of extra) console.error(`unexpected: .copilot-plugin/${path}`);
   die("run `node .copilot/compile.mjs` and commit the result");
@@ -155,6 +216,8 @@ for (const [path, contents] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, contents);
 }
+mkdirSync(dirname(marketplacePath), { recursive: true });
+writeFileSync(marketplacePath, marketplaceJson);
 console.error(
   `compiled the Copilot plugin: ${SKILL_IDS.length} skill(s), ${agentModes.length} agent(s), version ${repoVersion}`,
 );

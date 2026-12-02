@@ -549,6 +549,35 @@ def verify_copilot_plugin() -> None:
             f"{name}.agent.md must open with its agent frontmatter",
         )
 
+    # The marketplace catalog is the only install form the CLI has not
+    # deprecated, so its source must be the package this check just validated.
+    marketplace = read_json(ROOT / ".github/plugin/marketplace.json")
+    marketplace_schema = "https://agent-plugins.org/schemas/1.0.0/marketplace.schema.json"
+    ensure(
+        marketplace.get("$schema") == marketplace_schema,
+        ".github/plugin/marketplace.json must declare the Agent Plugins marketplace schema",
+    )
+    ensure(
+        isinstance(marketplace.get("owner"), dict),
+        ".github/plugin/marketplace.json needs an owner object; the CLI rejects a catalog without one",
+    )
+    entries = marketplace.get("plugins")
+    ensure(isinstance(entries, list) and entries, ".github/plugin/marketplace.json lists no plugins")
+    sources = {entry.get("source") for entry in entries if isinstance(entry, dict)}
+    ensure(
+        sources == {"./.copilot-plugin"},
+        f"marketplace plugins must all source ./.copilot-plugin, found {sorted(str(s) for s in sources)}",
+    )
+    for entry in entries:
+        ensure(
+            entry.get("version") == root_version,
+            "marketplace plugin version must match the repository version",
+        )
+        ensure(
+            entry.get("name") == package_manifest.get("name"),
+            "the marketplace plugin name must match the package manifest name",
+        )
+
     # Freshness: the committed package must be exactly what the compiler emits.
     run(["node", ".copilot/compile.mjs", "--check"])
     print(f"Copilot plugin package matches its sources ({len(packaged)} skill(s), {len(packaged_agents)} agent(s))")
