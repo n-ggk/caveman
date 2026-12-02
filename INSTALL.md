@@ -224,7 +224,7 @@ Two ways in, and they overlap — prefer one. Both are native integrations:
 neither routes, compresses, or meters Copilot traffic.
 
 - **Plugin.** `copilot plugin install JuliusBrussee/caveman:.copilot-plugin`
-  installs the three response skills and the two Copilot CLI agents from this
+  installs the three response skills and the three Copilot CLI agents from this
   repository's committed `.copilot-plugin/` package. No installer, no hook.
 - **Installer.** `--only copilot` (below) installs the skills for every Copilot
   surface and, when the Copilot CLI is on your machine (`copilot` on PATH, or
