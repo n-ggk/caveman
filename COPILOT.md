@@ -15,8 +15,8 @@ copilot plugin install JuliusBrussee/caveman:.copilot-plugin
 ```
 
 That installs the three response skills (`caveman`, `ultracave`, `megacave`) and
-two CLI agents (`caveman`, `ultracave`). Use `/caveman` in a session, or select
-an agent through `/agent`.
+three CLI agents (`caveman`, `ultracave`, `megacave`). Use `/caveman` in a
+session, or select an agent through `/agent`.
 
 Verified against Copilot CLI 1.0.118 with an isolated `COPILOT_HOME`: the
 install completes, `copilot plugin list --json` reports
