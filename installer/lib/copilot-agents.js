@@ -37,4 +37,4 @@ function uninstall({ root, dryRun = false, note = () => {}, warn = () => {} }) {
   return OWNED.uninstallOwned({ root, integration: 'copilot-agents', dryRun, note, warn });
 }
 
-module.exports = { install, uninstall };
+module.exports = { install, uninstall, AGENT_MODES: AGENTS };
